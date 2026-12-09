@@ -1,0 +1,39 @@
+import { Module, Global  } from '@nestjs/common';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtModule } from '@nestjs/jwt';
+import { JwtStrategy } from './jwt.strategy';
+import { PassportModule } from '@nestjs/passport';
+import { UsersModule } from 'src/users/users.module';
+import { SocialModule } from '../social/social.module';
+import { GoogleStrategy } from './strategies/google.strategy';
+import { GithubStrategy } from './strategies/github.strategy';
+import { FortyTwoStrategy } from './strategies/fortytwo.strategy';
+import {
+  isFortyTwoOAuthConfigured,
+  isGithubOAuthConfigured,
+  isGoogleOAuthConfigured,
+} from './oauth-config';
+
+const oauthProviders = [
+  ...(isGoogleOAuthConfigured() ? [GoogleStrategy] : []),
+  ...(isGithubOAuthConfigured() ? [GithubStrategy] : []),
+  ...(isFortyTwoOAuthConfigured() ? [FortyTwoStrategy] : []),
+];
+
+@Global() 
+@Module({
+  imports: [
+    UsersModule,
+    SocialModule,
+    PassportModule.register({ defaultStrategy: 'jwt' }),
+    JwtModule.register({
+      secret: process.env.JWT_ACCESS_SECRET,
+      signOptions: { expiresIn: '15m' },
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, JwtStrategy, ...oauthProviders],
+  exports: [AuthService, PassportModule],
+})
+export class AuthModule {}
